@@ -1,0 +1,30 @@
+import { publicHttp } from './http'
+
+/**
+ * @param {{ page?: number, pageSize?: number, q?: string }} params
+ */
+export function fetchHomeJobs(params = {}) {
+  const { page = 1, pageSize = 10, q = '' } = params
+  return publicHttp
+    .get('/api/public/jobs/home', {
+      params: {
+        page,
+        pageSize,
+        ...(q ? { q } : {}),
+      },
+    })
+    .then((r) => ({
+      list: r.data.list || [],
+      total: Number(r.data.total) || 0,
+      page: Number(r.data.page) || 1,
+      pageSize: Number(r.data.pageSize) || 10,
+    }))
+}
+
+export function fetchJobDetail(jobId) {
+  return publicHttp.get(`/api/public/jobs/${jobId}`).then((r) => r.data.job)
+}
+
+export function fetchCompanyPublic(companyId) {
+  return publicHttp.get(`/api/public/companies/${companyId}`).then((r) => r.data.company)
+}
