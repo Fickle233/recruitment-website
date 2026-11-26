@@ -3,6 +3,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { fetchJobDetail } from '@/api/publicApi'
 import JobStatusBadge from '@/components/JobStatusBadge.vue'
+import ListingTypeBadge from '@/components/ListingTypeBadge.vue'
+import TagList from '@/components/TagList.vue'
 import { resolveMediaUrl } from '@/utils/media'
 import { formatPhoneDisplay } from '@/utils/formatters'
 
@@ -37,7 +39,10 @@ watch(jobId, load)
     <article v-else-if="job" class="card detail-card">
       <header class="head">
         <div class="head-main">
-          <h1>{{ job.job_name }}</h1>
+          <h1>
+            <ListingTypeBadge :type="job.listing_type || 1" />
+            {{ job.job_name }}
+          </h1>
           <p class="page-lead meta-line">
             <span class="pill">工资：{{ job.salary || '面议' }}</span>
             <span>招聘 {{ job.hire_count }} 人</span>
@@ -47,14 +52,24 @@ watch(jobId, load)
         <JobStatusBadge :status="job.job_status" />
       </header>
       <div class="company-strip">
-        <RouterLink :to="{ name: 'company-public', params: { companyId: job.company_id } }" class="co-link">{{
-          job.company_name
-        }}</RouterLink>
-        <span class="sep">|</span>
-        <a class="tel" :href="'tel:' + String(job.contact_phone).replace(/\D/g, '')">{{
-          formatPhoneDisplay(job.contact_phone)
-        }}</a>
+        <template v-if="job.listing_type === 2">
+          <span class="co-link">{{ job.display_name || job.poster_name || '求职者' }}</span>
+          <span class="sep">|</span>
+          <a v-if="job.display_contact || job.poster_phone" class="tel" :href="'tel:' + String(job.display_contact || job.poster_phone).replace(/\D/g, '')">{{
+            formatPhoneDisplay(job.display_contact || job.poster_phone)
+          }}</a>
+        </template>
+        <template v-else>
+          <RouterLink :to="{ name: 'company-public', params: { companyId: job.company_id } }" class="co-link">{{
+            job.company_name
+          }}</RouterLink>
+          <span class="sep">|</span>
+          <a class="tel" :href="'tel:' + String(job.contact_phone).replace(/\D/g, '')">{{
+            formatPhoneDisplay(job.contact_phone)
+          }}</a>
+        </template>
       </div>
+      <TagList v-if="job.tags?.length" :tags="job.tags" />
       <section v-if="job.job_detail" class="detail">
         <h3>岗位介绍</h3>
         <div class="pre">{{ job.job_detail }}</div>

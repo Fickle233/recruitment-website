@@ -11,6 +11,25 @@ const {
   digitsOnly,
 } = require("../utils/validation");
 const { purgeExpiredJobs } = require("../utils/jobLifecycle");
+const { attachCategoryLabelsList } = require("../utils/categoryLabels");
+const {
+  attachTagsToJob,
+  fetchTagsForJob,
+  parseCustomTagsFromBody,
+} = require("../utils/tagService");
+const { isCustomTagsEnabled } = require("../utils/siteSettings");
+const {
+  normalizePublishCategory,
+  getDefaultSubForPublish,
+} = require("../config/categories");
+const {
+  createCustomSubCategory,
+  validateSubCategoryForPublish,
+  incrementCustomSubUseCount,
+} = require("../utils/customSubCategoryService");
+const { checkSensitiveWords, formatSensitiveError } = require("../utils/sensitiveWord");
+const { assertNotDuplicate, assertRateLimit } = require("../utils/publishGuard");
+const { getPinConfig, createPinOrder, confirmPinOrder } = require("../utils/pinService");
 
 const router = express.Router();
 
@@ -128,7 +147,8 @@ router.get("/jobs", async (req, res) => {
       ...j,
       remaining_display_text: `${j.remaining_display_days}天`,
     }));
-    return res.json({ list: normalized });
+    const withLabels = await attachCategoryLabelsList(normalized);
+    return res.json({ list: withLabels });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ message: "查询失败", detail: e.message });
@@ -190,7 +210,18 @@ router.get("/jobs/:jobId", async (req, res) => {
  * 仅已认证企业可发布；新建为待审核 audit_status=0
  */
 router.post("/jobs", async (req, res) => {
-  const { job_name, salary, hire_count, job_address, job_status, job_detail } = req.body || {};
+  const {
+    job_name,
+    salary,
+    hire_count,
+    job_address,
+    job_status,
+    job_detail,
+    publish_category,
+    sub_category,
+    custom_sub_label,
+    request_pin,
+  } = req.body || {};
   const v = validateJobPayload({
     job_name,
     salary,
@@ -209,27 +240,94 @@ router.post("/jobs", async (req, res) => {
     if (row.is_auth !== 1) {
       return res.status(403).json({ message: "需完成企业认证后才能发布岗位" });
     }
+
+    const sensitive = await checkSensitiveWords([
+      row.intro,
+      job_name,
+      job_detail,
+    ]);
+    if (!sensitive.ok) {
+      return res.status(400).json({ message: formatSensitiveError(sensitive.words), sensitive_words: sensitive.words });
+    }
+
+    try {
+      await assertRateLimit({ scope: "company", scopeId: row.company_id });
+    } catch (e) {
+      return res.status(429).json({ message: e.message });
+    }
+
+    let publishFp;
+    try {
+      publishFp = await assertNotDuplicate({
+        scope: "company",
+        scopeId: row.company_id,
+        table: "jobs",
+        fields: [job_name, salary, job_address, job_detail],
+      });
+    } catch (e) {
+      return res.status(400).json({ message: e.message });
+    }
+
     const status = job_status === 2 ? 2 : 1;
-    const [r] = await pool.query(
-      `INSERT INTO jobs (
-        company_id, job_name, salary, hire_count, job_address, job_status, job_detail, audit_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
-      [
-        row.company_id,
-        String(job_name).trim(),
-        normalizeSalary(salary),
-        parseInt(String(hire_count).trim(), 10),
-        job_address != null && String(job_address).trim() !== "" ? String(job_address).trim() : null,
-        status,
-        job_detail != null && String(job_detail).trim() !== "" ? String(job_detail).trim() : null,
-      ]
-    );
-    const jobId = r.insertId;
-    const [[job]] = await pool.query("SELECT * FROM jobs WHERE job_id = ?", [jobId]);
-    return res.status(201).json({ message: "已提交审核", job });
+    const pubCat = normalizePublishCategory(publish_category || "recruitment");
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      let subCat = sub_category || getDefaultSubForPublish(pubCat);
+      if (custom_sub_label && String(custom_sub_label).trim()) {
+        subCat = await createCustomSubCategory(custom_sub_label, pubCat, req.user.user_id, conn);
+      }
+      const subErr = await validateSubCategoryForPublish(pubCat, subCat);
+      if (subErr) {
+        await conn.rollback();
+        return res.status(400).json({ message: subErr });
+      }
+      const customTags = parseCustomTagsFromBody(req.body);
+      if (customTags.length && !(await isCustomTagsEnabled())) {
+        await conn.rollback();
+        return res.status(400).json({ message: "自定义标签功能已关闭" });
+      }
+      const [r] = await conn.query(
+        `INSERT INTO jobs (
+          listing_type, publish_category, sub_category, company_id,
+          job_name, salary, hire_count, job_address, job_status, job_detail, audit_status,
+          publish_fingerprint
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+        [
+          pubCat,
+          subCat,
+          row.company_id,
+          String(job_name).trim(),
+          normalizeSalary(salary),
+          parseInt(String(hire_count).trim(), 10),
+          job_address != null && String(job_address).trim() !== "" ? String(job_address).trim() : null,
+          status,
+          job_detail != null && String(job_detail).trim() !== "" ? String(job_detail).trim() : null,
+          publishFp,
+        ]
+      );
+      const jobId = r.insertId;
+      await attachTagsToJob(jobId, customTags, conn);
+      await incrementCustomSubUseCount(subCat, conn);
+      await conn.commit();
+      const [[job]] = await pool.query("SELECT * FROM jobs WHERE job_id = ?", [jobId]);
+      job.tags = await fetchTagsForJob(jobId);
+
+      let pin_order = null;
+      if (request_pin === true || request_pin === 1 || request_pin === "1") {
+        pin_order = await createPinOrder(jobId, row.company_id);
+      }
+
+      return res.status(201).json({ message: "已提交审核", job, pin_order });
+    } catch (e) {
+      await conn.rollback();
+      throw e;
+    } finally {
+      conn.release();
+    }
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ message: "创建失败", detail: e.message });
+    return res.status(500).json({ message: e.message || "创建失败", detail: e.message });
   }
 });
 
@@ -239,7 +337,17 @@ router.post("/jobs", async (req, res) => {
  */
 router.put("/jobs/:jobId", async (req, res) => {
   const jobId = Number(req.params.jobId);
-  const { job_name, salary, hire_count, job_address, job_status, job_detail } = req.body || {};
+  const {
+    job_name,
+    salary,
+    hire_count,
+    job_address,
+    job_status,
+    job_detail,
+    publish_category,
+    sub_category,
+    custom_sub_label,
+  } = req.body || {};
   if (!jobId) {
     return res.status(400).json({ message: "无效的岗位 ID" });
   }
@@ -267,18 +375,52 @@ router.put("/jobs/:jobId", async (req, res) => {
     if (verr) {
       return res.status(400).json({ message: verr });
     }
+
+    const sensitive = await checkSensitiveWords([row.intro, merged.job_name, merged.job_detail]);
+    if (!sensitive.ok) {
+      return res.status(400).json({ message: formatSensitiveError(sensitive.words), sensitive_words: sensitive.words });
+    }
+
+    let publishFp;
+    try {
+      publishFp = await assertNotDuplicate({
+        scope: "company",
+        scopeId: row.company_id,
+        table: "jobs",
+        fields: [merged.job_name, merged.salary, merged.job_address, merged.job_detail],
+        excludeId: jobId,
+      });
+    } catch (e) {
+      return res.status(400).json({ message: e.message });
+    }
+
     const status = job_status === 2 ? 2 : job_status === 1 ? 1 : j.job_status;
+    const pubCat =
+      publish_category !== undefined
+        ? normalizePublishCategory(publish_category)
+        : normalizePublishCategory(j.publish_category);
+    let subCat = sub_category !== undefined ? sub_category : j.sub_category;
+    if (custom_sub_label && String(custom_sub_label).trim()) {
+      subCat = await createCustomSubCategory(custom_sub_label, pubCat, req.user.user_id);
+    }
+    const subErr = await validateSubCategoryForPublish(pubCat, subCat);
+    if (subErr) return res.status(400).json({ message: subErr });
     await pool.query(
       `UPDATE jobs SET
+        publish_category = ?,
+        sub_category = ?,
         job_name = ?,
         salary = ?,
         hire_count = ?,
         job_address = ?,
         job_status = ?,
         job_detail = ?,
-        audit_status = 0
+        audit_status = 0,
+        publish_fingerprint = ?
       WHERE job_id = ?`,
       [
+        pubCat,
+        subCat,
         String(merged.job_name).trim(),
         normalizeSalary(merged.salary),
         parseInt(String(merged.hire_count).trim(), 10),
@@ -289,9 +431,11 @@ router.put("/jobs/:jobId", async (req, res) => {
         merged.job_detail != null && String(merged.job_detail).trim() !== ""
           ? String(merged.job_detail).trim()
           : null,
+        publishFp,
         jobId,
       ]
     );
+    await incrementCustomSubUseCount(subCat);
     const [[updated]] = await pool.query("SELECT * FROM jobs WHERE job_id = ?", [jobId]);
     return res.json({ message: "已更新并重新提交审核", job: updated });
   } catch (e) {
@@ -324,6 +468,50 @@ router.delete("/jobs/:jobId", async (req, res) => {
   } catch (e) {
     console.error(e);
     return res.status(500).json({ message: "删除失败", detail: e.message });
+  }
+});
+
+/** GET 置顶付费配置（价格、二维码） */
+router.get("/pin-config", async (_req, res) => {
+  try {
+    const cfg = await getPinConfig();
+    return res.json(cfg);
+  } catch (e) {
+    return res.status(500).json({ message: e.message });
+  }
+});
+
+/** POST 为已有岗位创建置顶订单 */
+router.post("/jobs/:jobId/pin-order", async (req, res) => {
+  const jobId = Number(req.params.jobId);
+  if (!jobId) return res.status(400).json({ message: "无效的岗位 ID" });
+  try {
+    const row = await getCompanyRow(req.user.user_id);
+    if (!row) return res.status(404).json({ message: "未找到企业资料" });
+    const [jobs] = await pool.query(
+      "SELECT job_id FROM jobs WHERE job_id = ? AND company_id = ? LIMIT 1",
+      [jobId, row.company_id]
+    );
+    if (!jobs.length) return res.status(404).json({ message: "岗位不存在" });
+    const pin_order = await createPinOrder(jobId, row.company_id);
+    return res.status(201).json({ pin_order });
+  } catch (e) {
+    return res.status(500).json({ message: e.message });
+  }
+});
+
+/** POST 确认置顶付款 */
+router.post("/pin-orders/:orderId/confirm", async (req, res) => {
+  const orderId = Number(req.params.orderId);
+  if (!orderId) return res.status(400).json({ message: "无效的订单 ID" });
+  try {
+    const row = await getCompanyRow(req.user.user_id);
+    if (!row) return res.status(404).json({ message: "未找到企业资料" });
+    const result = await confirmPinOrder(orderId, row.company_id);
+    if (!result.ok) return res.status(404).json({ message: result.message });
+    return res.json(result);
+  } catch (e) {
+    return res.status(500).json({ message: e.message });
   }
 });
 

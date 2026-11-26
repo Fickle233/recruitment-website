@@ -1,8 +1,11 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { fetchHomeJobs } from '@/api/publicApi'
+import { fetchRecruitmentFilters } from '@/api/portalApi'
 import JobStatusBadge from '@/components/JobStatusBadge.vue'
+import ListingTypeBadge from '@/components/ListingTypeBadge.vue'
+import TagList from '@/components/TagList.vue'
 import { formatPhoneDisplay, formatJobDate } from '@/utils/formatters'
 
 const route = useRoute()
@@ -16,6 +19,11 @@ const loading = ref(true)
 const err = ref('')
 
 const searchQ = computed(() => String(route.query.q || '').trim())
+const listingTypeFilter = ref('')
+const subFilter = ref('')
+const eduFilter = ref('')
+const filterGroups = ref({})
+const listingTypes = ref([])
 
 const totalPages = computed(() => {
   const t = Number(total.value) || 0
@@ -30,13 +38,20 @@ const showPager = computed(() => {
 })
 
 async function load() {
-  if (route.path !== '/') return
+  if (route.path !== '/recruitment') return
   loading.value = true
   err.value = ''
   try {
     const q = searchQ.value
     const p = Math.max(1, parseInt(String(route.query.page || '1'), 10) || 1)
-    const res = await fetchHomeJobs({ page: p, pageSize: 10, q })
+    const res = await fetchHomeJobs({
+      page: p,
+      pageSize: 10,
+      q,
+      ...(listingTypeFilter.value ? { listing_type: listingTypeFilter.value } : {}),
+      ...(subFilter.value ? { sub: subFilter.value } : {}),
+      ...(eduFilter.value ? { edu: eduFilter.value } : {}),
+    })
     list.value = res.list
     total.value = res.total
     page.value = res.page
@@ -51,17 +66,51 @@ async function load() {
 watch(
   () => route.fullPath,
   () => {
+    listingTypeFilter.value = route.query.listing_type || ''
+    subFilter.value = route.query.sub || ''
+    eduFilter.value = route.query.edu || ''
     load()
   },
   { immediate: true }
 )
+
+onMounted(async () => {
+  try {
+    const data = await fetchRecruitmentFilters()
+    filterGroups.value = data.groups || {}
+    listingTypes.value = data.listing_types || []
+  } catch {
+    /* ignore */
+  }
+})
+
+function setListingType(v) {
+  router.push({
+    path: '/recruitment',
+    query: { ...route.query, listing_type: listingTypeFilter.value === String(v) ? undefined : String(v), page: '1' },
+  })
+}
+
+function setSub(slug) {
+  router.push({
+    path: '/recruitment',
+    query: { ...route.query, sub: subFilter.value === slug ? undefined : slug, page: '1' },
+  })
+}
+
+function setEdu() {
+  router.push({
+    path: '/recruitment',
+    query: { ...route.query, edu: eduFilter.value ? undefined : 'training', page: '1' },
+  })
+}
 
 function goPage(p) {
   const tp = totalPages.value
   if (p < 1 || p > tp) return
   const q = searchQ.value
   router.push({
-    path: '/',
+    path: '/recruitment',
     query: {
       ...(q ? { q } : {}),
       page: String(p),
@@ -72,13 +121,39 @@ function goPage(p) {
 
 <template>
   <div class="page home-page">
-    <h1>热门招聘</h1>
+    <h1>招聘求职</h1>
     <p class="page-lead">
-      已通过审核的岗位，按<strong>发布时间倒序</strong>展示；每页 {{ pageSize }} 条，共 {{ total }} 条。
-      <template v-if="searchQ">
-        当前关键词：<strong>{{ searchQ }}</strong>
-      </template>
+      职场服务与教育培训，按<strong>发布时间倒序</strong>展示；每页 {{ pageSize }} 条，共 {{ total }} 条。
     </p>
+
+    <div class="filter-bar">
+      <button
+        v-for="lt in listingTypes"
+        :key="lt.value"
+        type="button"
+        class="filter-chip"
+        :class="{ active: listingTypeFilter === String(lt.value) }"
+        @click="setListingType(lt.value)"
+      >
+        {{ lt.label }}
+      </button>
+      <button type="button" class="filter-chip" :class="{ active: eduFilter === 'training' }" @click="setEdu">
+        教育培训
+      </button>
+    </div>
+    <div v-for="(items, group) in filterGroups" :key="group" class="filter-group">
+      <span class="filter-label">{{ group }}</span>
+      <button
+        v-for="s in items"
+        :key="s.slug"
+        type="button"
+        class="filter-chip filter-chip-sm"
+        :class="{ active: subFilter === s.slug }"
+        @click="setSub(s.slug)"
+      >
+        {{ s.label }}
+      </button>
+    </div>
     <p v-if="loading" class="loading-hint">加载中…</p>
     <p v-else-if="err" class="err">{{ err }}</p>
     <template v-else>
@@ -95,6 +170,7 @@ function goPage(p) {
           <li v-for="j in list" :key="j.job_id" class="card job-card job-card--lift">
             <div class="row">
               <div class="title-line">
+                <ListingTypeBadge :type="j.listing_type || 1" />
                 <RouterLink :to="{ name: 'job-detail', params: { jobId: j.job_id } }" class="title">{{
                   j.job_name
                 }}</RouterLink>
@@ -110,11 +186,13 @@ function goPage(p) {
               工作地点：{{ j.display_address || j.job_address || '—' }}
             </div>
             <div class="meta">
-              <RouterLink :to="{ name: 'company-public', params: { companyId: j.company_id } }">{{
+              <RouterLink v-if="j.company_id" :to="{ name: 'company-public', params: { companyId: j.company_id } }">{{
                 j.company_name
               }}</RouterLink>
-              <span>电话 {{ formatPhoneDisplay(j.contact_phone) }}</span>
+              <span v-else>{{ j.poster_name || '求职者' }}</span>
+              <span v-if="j.contact_phone || j.poster_phone">电话 {{ formatPhoneDisplay(j.contact_phone || j.poster_phone) }}</span>
             </div>
+            <TagList v-if="j.tags?.length" :tags="j.tags" />
           </li>
         </transition-group>
         <nav v-if="showPager" class="pager" aria-label="分页">
@@ -139,6 +217,39 @@ function goPage(p) {
 <style scoped>
 .home-page {
   padding-bottom: 2rem;
+}
+.filter-bar,
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+}
+.filter-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-text-tertiary);
+  margin-right: 0.25rem;
+}
+.filter-chip {
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.filter-chip-sm {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+}
+.filter-chip.active {
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand);
+  color: var(--color-brand);
 }
 .empty-card {
   text-align: center;

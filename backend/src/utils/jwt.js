@@ -1,9 +1,8 @@
 const jwt = require("jsonwebtoken");
+const { env } = require("../config/env");
 
 function signToken(payload) {
-  return jwt.sign(payload, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || "7d",
-  });
+  return jwt.sign(payload, env.jwt.secret, { expiresIn: env.jwt.expiresIn });
 }
 
 module.exports = { signToken };

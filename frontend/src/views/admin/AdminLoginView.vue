@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { adminLogin } from '@/api/auth'
+import LoginTypeSwitch from '@/components/LoginTypeSwitch.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -44,9 +45,12 @@ async function submit() {
           {{ loading ? '登录中…' : '进入后台' }}
         </button>
       </form>
+
       <p class="back-home">
-        <RouterLink to="/">返回招聘首页</RouterLink>
+        <RouterLink to="/">返回首页</RouterLink>
       </p>
+
+      <LoginTypeSwitch active="admin" />
     </div>
   </div>
 </template>

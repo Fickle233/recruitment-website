@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { registerCompany } from '@/api/auth'
-import { setCompanyToken } from '@/api/http'
+import { setPortalSession } from '@/api/http'
 import { sanitizePhoneInput } from '@/utils/formatters'
 
 const router = useRouter()
@@ -30,7 +30,17 @@ async function submit() {
       contact_phone: sanitizePhoneInput(form.value.contact_phone),
     }
     const { data } = await registerCompany(payload)
-    setCompanyToken(data.token)
+    setPortalSession('company', data.token)
+    if (data.company) {
+      localStorage.setItem(
+        'company_user',
+        JSON.stringify({
+          username: data.user?.username,
+          company_name: data.company.company_name,
+        })
+      )
+    }
+    window.dispatchEvent(new Event('portal-auth-change'))
     router.push({ name: 'company-profile' })
   } catch (e) {
     err.value = e.message

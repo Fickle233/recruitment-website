@@ -1,12 +1,32 @@
-# 招聘网站后端 API（recruitment-web-backend）
+# 承德本地门户 · 后端 API（recruitment-web-backend）
 
-基于 **Node.js + Express + MySQL** 的招聘网站服务端，提供企业注册登录、岗位发布与审核、管理员后台、公开访客接口等功能。
+基于 **Node.js + Express + MySQL** 的服务端，提供企业注册登录、岗位发布与审核、管理员后台、门户信息发布、公开访客接口等功能。
 
 ## 环境要求
 
-- **Node.js** 18 或以上  
-- **MySQL** 已创建数据库 `recruitment_web`，并已执行项目需求中的建表 SQL  
-- 数据库默认连接（可在 `.env` 中修改）：主机 `127.0.0.1`，端口 `3306`，用户 `root`，密码 `123456`
+- **Node.js** 18 或以上
+- **MySQL** 8.0 以上，执行仓库根目录的 `sql/schema.sql` 建表（可选 `sql/seed_demo.sql` 导入演示数据）
+- 数据库连接在 `.env` 中配置（参考 `.env.example`）
+
+## 代码结构
+
+```
+src/
+├── app.js                 # 应用装配：安全头 → CORS → 请求体 → 静态资源 → 路由 → 兜底错误
+├── server.js              # 启动流程：环境校验 → DB 自检 → 迁移 → 建管理员 → 监听 → 优雅退出
+├── config/
+│   ├── env.js             # 所有环境变量集中解析 + 启动期校验
+│   ├── db.js              # mysql2 连接池 + 慢 SQL 埋点
+│   └── categories.js      # 一级 / 二级分类字典
+├── middleware/
+│   ├── auth.js            # JWT 校验 + 角色守卫（企业 / 管理员 / 个人）
+│   ├── errorHandler.js    # 统一错误响应（5xx 不外泄堆栈）
+│   ├── requestLogger.js   # 请求日志 + traceId + 慢请求告警
+│   └── rateLimit.js       # 登录失败限流（IP + 账号）
+├── routes/                # auth / public / company / admin / categories / listings / portalUser
+└── utils/                 # 标签、置顶、防重复、敏感词、校验、过期清理等业务单元
+```
+
 
 ## 快速开始
 
@@ -26,10 +46,13 @@ npm install
 |------|------|
 | `PORT` | 服务端口，默认 `3000` |
 | `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | MySQL 连接信息 |
-| `JWT_SECRET` | JWT 签名密钥，**生产环境务必改为长随机字符串** |
+| `JWT_SECRET` | JWT 签名密钥，**必填，生产环境务必改为长随机字符串** |
 | `JWT_EXPIRES_IN` | Token 有效期，如 `7d` |
-| `UPLOAD_DIR` | 上传文件目录，默认 `uploads` |
+| `UPLOAD_DIR` / `UPLOAD_MAX_MB` | 上传目录与单文件大小上限 |
 | `PUBLIC_BASE_URL` | 可选，用于拼接对外访问的根地址 |
+| `CORS_ORIGINS` | 允许跨域的前端来源，逗号分隔；生产环境必填 |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | 首次启动自动创建的管理员账号 |
+| `AUTO_CREATE_ADMIN` | 置为 `false` 可关闭自动建管理员（推荐生产使用） |
 
 ### 3. 启动服务
 
@@ -43,15 +66,14 @@ npm start
 npm run dev
 ```
 
-启动成功后控制台会打印服务地址（默认 `http://localhost:3000`）。首次启动若数据库中尚无管理员，会自动创建默认账号：**用户名 `admin`，密码 `123456`**（角色为管理员）。
+启动成功后控制台会打印服务地址（默认 `http://localhost:3000`）。首次启动若数据库中尚无管理员，会自动创建默认账号：**用户名 `admin`，密码 `123456`**（角色为管理员）。请在生产环境通过 `ADMIN_PASSWORD` 覆盖，或设置 `AUTO_CREATE_ADMIN=false` 后人工初始化。
 
 ### 4. 健康检查（可选）
 
-浏览器或 Postman 访问：
-
-`GET http://localhost:3000/health`
-
-返回 `{"ok":true}` 表示服务正常。
+| 接口 | 用途 | 返回 |
+| --- | --- | --- |
+| `GET /health` | 存活探针 | `{"ok":true,"ts":...}` |
+| `GET /health/ready` | 就绪探针（含数据库连通性） | `{"ok":true,"db":"up"}` |
 
 ---
 

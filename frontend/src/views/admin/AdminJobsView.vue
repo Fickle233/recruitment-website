@@ -6,6 +6,7 @@ import AuditStatusBadge from '@/components/AuditStatusBadge.vue'
 import JobStatusBadge from '@/components/JobStatusBadge.vue'
 
 const filter = ref('')
+const listingTypeFilter = ref('')
 const list = ref([])
 const err = ref('')
 const loading = ref(true)
@@ -15,7 +16,10 @@ async function load() {
   err.value = ''
   try {
     const v = filter.value
-    list.value = await fetchAllJobs(v === '' ? undefined : Number(v))
+    list.value = await fetchAllJobs(
+      v === '' ? undefined : Number(v),
+      listingTypeFilter.value === '' ? undefined : Number(listingTypeFilter.value)
+    )
   } catch (e) {
     err.value = e.message
   } finally {
@@ -25,6 +29,7 @@ async function load() {
 
 onMounted(load)
 watch(filter, load)
+watch(listingTypeFilter, load)
 
 async function remove(id) {
   if (!confirm('确定删除该岗位？')) return
@@ -48,6 +53,12 @@ async function remove(id) {
         <option value="0">待审核</option>
         <option value="1">已通过</option>
         <option value="2">已拒绝</option>
+      </select>
+      <label for="lt-filter">招聘/求职</label>
+      <select id="lt-filter" v-model="listingTypeFilter">
+        <option value="">全部</option>
+        <option value="1">招聘</option>
+        <option value="2">求职</option>
       </select>
     </div>
     <p v-if="loading" class="loading-hint">加载中…</p>

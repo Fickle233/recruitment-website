@@ -73,7 +73,7 @@ async function reject(jobId) {
             <td>{{ j.job_id }}</td>
             <td>{{ j.job_name }}</td>
             <td>
-              {{ j.company_name }}<br /><small>{{ j.contact_phone }}</small>
+              {{ j.company_name || j.poster_name || '个人求职' }}<br /><small>{{ j.contact_phone || j.poster_name }}</small>
             </td>
             <td class="num">{{ j.published_approved_count ?? '—' }}</td>
             <td class="num">{{ j.company_total_jobs ?? '—' }}</td>

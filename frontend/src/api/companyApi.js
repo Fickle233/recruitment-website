@@ -24,6 +24,18 @@ export function createJob(data) {
   return companyHttp.post('/api/company/jobs', data).then((r) => r.data)
 }
 
+export function fetchPinConfig() {
+  return companyHttp.get('/api/company/pin-config').then((r) => r.data)
+}
+
+export function createPinOrder(jobId) {
+  return companyHttp.post(`/api/company/jobs/${jobId}/pin-order`).then((r) => r.data)
+}
+
+export function confirmPinOrder(orderId) {
+  return companyHttp.post(`/api/company/pin-orders/${orderId}/confirm`).then((r) => r.data)
+}
+
 export function updateJob(jobId, data) {
   return companyHttp.put(`/api/company/jobs/${jobId}`, data).then((r) => r.data)
 }

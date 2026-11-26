@@ -20,7 +20,7 @@ function logout() {
       </div>
       <nav class="side-nav" aria-label="企业菜单">
         <RouterLink to="/company/profile" class="side-link">企业资料</RouterLink>
-        <RouterLink to="/company/jobs" class="side-link">我的岗位</RouterLink>
+        <RouterLink to="/company/posts" class="side-link">我的发布</RouterLink>
         <RouterLink to="/" class="side-link side-link--muted">返回招聘首页</RouterLink>
       </nav>
       <button type="button" class="btn btn-ghost out" @click="logout">退出登录</button>

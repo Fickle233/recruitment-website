@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { fetchMyJobs, deleteJob } from '@/api/companyApi'
 import JobStatusBadge from '@/components/JobStatusBadge.vue'
 import AuditStatusBadge from '@/components/AuditStatusBadge.vue'
+import ListingTypeBadge from '@/components/ListingTypeBadge.vue'
 
 const list = ref([])
 const err = ref('')
@@ -50,6 +51,7 @@ async function remove(id) {
       <thead>
         <tr>
           <th>岗位</th>
+          <th>类型</th>
           <th>剩余展示时间</th>
           <th>招聘状态</th>
           <th>审核</th>
@@ -59,6 +61,7 @@ async function remove(id) {
       <tbody>
         <tr v-for="j in list" :key="j.job_id">
           <td>{{ j.job_name }}</td>
+          <td><ListingTypeBadge :type="j.listing_type || 1" /></td>
           <td>{{ j.remaining_display_text || '0天' }}</td>
           <td><JobStatusBadge :status="j.job_status" /></td>
           <td><AuditStatusBadge :status="j.audit_status" /></td>

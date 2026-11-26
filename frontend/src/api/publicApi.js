@@ -1,16 +1,19 @@
 import { publicHttp } from './http'
 
 /**
- * @param {{ page?: number, pageSize?: number, q?: string }} params
+ * @param {{ page?: number, pageSize?: number, q?: string, listing_type?: number|string, sub?: string, edu?: string }} params
  */
 export function fetchHomeJobs(params = {}) {
-  const { page = 1, pageSize = 10, q = '' } = params
+  const { page = 1, pageSize = 10, q = '', listing_type, sub, edu } = params
   return publicHttp
     .get('/api/public/jobs/home', {
       params: {
         page,
         pageSize,
         ...(q ? { q } : {}),
+        ...(listing_type != null && listing_type !== '' ? { listing_type } : {}),
+        ...(sub ? { sub } : {}),
+        ...(edu ? { edu } : {}),
       },
     })
     .then((r) => ({

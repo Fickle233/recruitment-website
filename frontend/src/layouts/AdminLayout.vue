@@ -19,10 +19,10 @@ function logout() {
         <div class="side-title">管理后台</div>
       </div>
       <nav class="side-nav" aria-label="后台菜单">
-        <RouterLink :to="{ name: 'admin-pending' }" class="side-link">待审核岗位</RouterLink>
-        <RouterLink :to="{ name: 'admin-jobs' }" class="side-link">全部岗位</RouterLink>
+        <RouterLink :to="{ name: 'admin-reviews' }" class="side-link">审核中心</RouterLink>
         <RouterLink :to="{ name: 'admin-job-new' }" class="side-link">代发岗位</RouterLink>
         <RouterLink :to="{ name: 'admin-companies' }" class="side-link">企业管理</RouterLink>
+        <RouterLink :to="{ name: 'admin-settings' }" class="side-link">站点设置</RouterLink>
         <RouterLink to="/" class="side-link side-link--muted">返回招聘首页</RouterLink>
       </nav>
       <button type="button" class="btn out" @click="logout">退出登录</button>
