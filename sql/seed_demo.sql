@@ -37,15 +37,15 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- -----------------------------------------------------------------------------
 INSERT INTO `users` (`user_id`, `username`, `nickname`, `contact_phone`, `password`, `role`, `create_time`) VALUES
   (1, 'admin',        '平台管理员', NULL,          '$2a$10$JPMaLjMwa1BdY4NPm84NUeHx79/YEf8z6FadSciPsY84AbGo4qwe6', 2, NOW() - INTERVAL 120 DAY),
-  (2, 'chengde_lvyou','承德文旅',   '13831400001', '$2a$10$fr.cE.AP4BOvcL7vdzN61.yuAEskMd3LE4tIUMgyWdj02UJ5AUWAy', 1, NOW() - INTERVAL 90 DAY),
-  (3, 'cd_steel',     '承钢集团',   '13831400002', '$2a$10$fr.cE.AP4BOvcL7vdzN61.yuAEskMd3LE4tIUMgyWdj02UJ5AUWAy', 1, NOW() - INTERVAL 80 DAY),
-  (4, 'cd_lulu',      '承德露露',   '13831400003', '$2a$10$fr.cE.AP4BOvcL7vdzN61.yuAEskMd3LE4tIUMgyWdj02UJ5AUWAy', 1, NOW() - INTERVAL 70 DAY),
-  (5, 'cd_cloud',     '云数科技',   '13831400004', '$2a$10$fr.cE.AP4BOvcL7vdzN61.yuAEskMd3LE4tIUMgyWdj02UJ5AUWAy', 1, NOW() - INTERVAL 60 DAY),
-  (6, 'cd_zhongyi',   '承德中医馆', '13831400005', '$2a$10$fr.cE.AP4BOvcL7vdzN61.yuAEskMd3LE4tIUMgyWdj02UJ5AUWAy', 1, NOW() - INTERVAL 50 DAY),
-  (7, 'cd_baixing',   '百姓大药房', '13831400006', '$2a$10$fr.cE.AP4BOvcL7vdzN61.yuAEskMd3LE4tIUMgyWdj02UJ5AUWAy', 1, NOW() - INTERVAL 40 DAY),
-  (8, 'zhang_san',    '张先生',     '13903140001', '$2a$10$fr.cE.AP4BOvcL7vdzN61.yuAEskMd3LE4tIUMgyWdj02UJ5AUWAy', 3, NOW() - INTERVAL 30 DAY),
-  (9, 'li_mei',       '李女士',     '13903140002', '$2a$10$fr.cE.AP4BOvcL7vdzN61.yuAEskMd3LE4tIUMgyWdj02UJ5AUWAy', 3, NOW() - INTERVAL 20 DAY),
-  (10, 'wang_gong',   '王师傅',     '13903140003', '$2a$10$fr.cE.AP4BOvcL7vdzN61.yuAEskMd3LE4tIUMgyWdj02UJ5AUWAy', 3, NOW() - INTERVAL 10 DAY);
+  (2, 'chengde_lvyou','承德文旅',   '13831400001', '$2a$10$JPMaLjMwa1BdY4NPm84NUeHx79/YEf8z6FadSciPsY84AbGo4qwe6', 1, NOW() - INTERVAL 90 DAY),
+  (3, 'cd_steel',     '承钢集团',   '13831400002', '$2a$10$JPMaLjMwa1BdY4NPm84NUeHx79/YEf8z6FadSciPsY84AbGo4qwe6', 1, NOW() - INTERVAL 80 DAY),
+  (4, 'cd_lulu',      '承德露露',   '13831400003', '$2a$10$JPMaLjMwa1BdY4NPm84NUeHx79/YEf8z6FadSciPsY84AbGo4qwe6', 1, NOW() - INTERVAL 70 DAY),
+  (5, 'cd_cloud',     '云数科技',   '13831400004', '$2a$10$JPMaLjMwa1BdY4NPm84NUeHx79/YEf8z6FadSciPsY84AbGo4qwe6', 1, NOW() - INTERVAL 60 DAY),
+  (6, 'cd_zhongyi',   '承德中医馆', '13831400005', '$2a$10$JPMaLjMwa1BdY4NPm84NUeHx79/YEf8z6FadSciPsY84AbGo4qwe6', 1, NOW() - INTERVAL 50 DAY),
+  (7, 'cd_baixing',   '百姓大药房', '13831400006', '$2a$10$JPMaLjMwa1BdY4NPm84NUeHx79/YEf8z6FadSciPsY84AbGo4qwe6', 1, NOW() - INTERVAL 40 DAY),
+  (8, 'zhang_san',    '张先生',     '13903140001', '$2a$10$JPMaLjMwa1BdY4NPm84NUeHx79/YEf8z6FadSciPsY84AbGo4qwe6', 3, NOW() - INTERVAL 30 DAY),
+  (9, 'li_mei',       '李女士',     '13903140002', '$2a$10$JPMaLjMwa1BdY4NPm84NUeHx79/YEf8z6FadSciPsY84AbGo4qwe6', 3, NOW() - INTERVAL 20 DAY),
+  (10, 'wang_gong',   '王师傅',     '13903140003', '$2a$10$JPMaLjMwa1BdY4NPm84NUeHx79/YEf8z6FadSciPsY84AbGo4qwe6', 3, NOW() - INTERVAL 10 DAY);
 
 -- -----------------------------------------------------------------------------
 -- 企业（全部已认证，便于演示发布链路）
