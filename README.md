@@ -142,12 +142,17 @@ recruitment_website/
 │   ├── schema.sql           # 全量建表（utf8mb4，含索引与外键）
 │   ├── seed_demo.sql        # 演示数据（承德本地示例，可直接体验）
 │   └── migration_portal.sql # 存量库增量迁移
-└── docs/screenshots/        # 本文档所用效果图
+└── docs/
+    ├── 启动说明.txt          # 安装、启动、排错、生产部署完整手册
+    ├── 使用说明.txt          # 三类角色的业务操作说明
+    └── screenshots/         # 本文档所用效果图
 ```
 
 ---
 
 ## 四、快速开始
+
+> 首次安装、日常启动、常见报错排查、生产部署的完整版本见 **[docs/启动说明.txt](docs/启动说明.txt)**，下面是最短路径。
 
 ### 0. 环境要求
 
